@@ -42,7 +42,7 @@
                 @endforeach
             </select></label>
             <div class="space-y-2 rounded-xl bg-slate-50 p-4 sm:col-span-2">
-                @foreach(['active'=>'Aktifkan ujian','show_score'=>'Tampilkan nilai ke siswa','require_number'=>'Wajibkan nomor absen'] as $field=>$label)
+                @foreach(['active'=>'Aktifkan ujian','show_score'=>'Tampilkan nilai ke siswa','require_number'=>'Wajibkan nomor absen','shuffle_questions'=>'Acak urutan soal untuk setiap murid'] as $field=>$label)
                     <input type="hidden" name="{{ $field }}" value="0">
                     <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-brand-600" name="{{ $field }}" value="1" @checked(old($field,$exam->$field))> {{ $label }}</label>
                 @endforeach

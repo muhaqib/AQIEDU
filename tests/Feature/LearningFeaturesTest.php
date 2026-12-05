@@ -160,6 +160,7 @@ class LearningFeaturesTest extends TestCase
             'name' => $name,
             'class_id' => $exam->classes()->firstOrFail()->id,
             'exam_password' => 'DEMO2026',
-        ])->assertRedirect(route('student.work', $exam->token));
+        ])->assertRedirect(route('student.instructions', $exam->token));
+        $this->post(route('student.begin', $exam->token))->assertRedirect(route('student.work', $exam->token));
     }
 }

@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TeacherController extends Controller
@@ -36,6 +37,28 @@ class TeacherController extends Controller
         $participants = ExamAttempt::whereIn('exam_id', $owned->select('id'))->count();
 
         return view('dashboard', compact('exams', 'total', 'active', 'participants'));
+    }
+
+    public function editProfile(Request $request)
+    {
+        return view('teacher-profile', ['teacher' => $request->user()]);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $teacher = $request->user();
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:254', Rule::unique('users')->ignore($teacher)],
+        ]);
+
+        $teacher->fill($data);
+        if ($teacher->isDirty('email')) {
+            $teacher->email_verified_at = null;
+        }
+        $teacher->save();
+
+        return redirect()->route('profile.edit')->with('notice', 'Profil berhasil diperbarui.');
     }
 
     public function create()
@@ -102,7 +125,7 @@ class TeacherController extends Controller
             if (! empty($data['exam_password'])) {
                 $exam->password_hash = Hash::make($data['exam_password']);
             }
-            foreach (['active', 'show_score', 'require_number'] as $field) {
+            foreach (['active', 'show_score', 'require_number', 'shuffle_questions'] as $field) {
                 $exam->$field = $request->boolean($field);
             }
             $exam->save();

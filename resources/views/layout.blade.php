@@ -16,9 +16,10 @@
                 <x-brand-logo class="size-10" />
                 <span><span class="block text-lg font-bold leading-tight tracking-tight">{{ config('app.name') }}</span><span class="text-xs text-slate-500">Panel guru</span></span>
             </a>
-            <nav class="mt-4 flex gap-2 lg:mt-10 lg:flex-col">
+            <nav class="mt-4 flex flex-wrap gap-2 lg:mt-10 lg:flex-col">
                 <a href="{{ route('dashboard') }}" @class(['nav', 'nav-current'=> request()->routeIs('dashboard')])><x-icon name="grid" /> Ringkasan</a>
-                <a href="{{ route('dashboard') }}#daftar-ujian" @class(['nav', 'nav-current'=> !request()->routeIs('dashboard')])><x-icon name="file" /> Daftar ujian</a>
+                <a href="{{ route('dashboard') }}#daftar-ujian" @class(['nav', 'nav-current'=> request()->routeIs('exams.*')])><x-icon name="file" /> Daftar ujian</a>
+                <a href="{{ route('profile.edit') }}" @class(['nav', 'nav-current'=> request()->routeIs('profile.*')])><x-icon name="users" /> Edit profil</a>
             </nav>
             <form method="POST" action="{{ route('logout') }}" class="mt-auto hidden lg:block">
                 @csrf

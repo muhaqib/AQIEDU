@@ -14,24 +14,11 @@ class AttemptService
     {
         return DB::transaction(function () use ($exam, $data, $sessionAttempt) {
             $exam = Exam::lockForUpdate()->findOrFail($exam->id);
-            if (! Hash::check($data['password'], $exam->password_hash)) {
-                throw ValidationException::withMessages(['exam_password' => 'Password ujian salah.']);
+            [$class, $name, $number, $identity, $existing] = $this->validateEntry($exam, $data, $sessionAttempt);
+            if ($existing) {
+                return $existing;
             }
 
-            $class = $exam->classes()->whereKey($data['class_id'])->firstOrFail();
-            $name = preg_replace('/\s+/u', ' ', trim($data['name']));
-            $number = $data['number'] ?? null;
-            $identity = hash('sha256', mb_strtolower($class->name).'|'.($exam->require_number ? 'absen:'.$number : 'nama:'.mb_strtolower($name)));
-            $existing = $exam->attempts()->where('identity_hash', $identity)->first();
-            if ($existing) {
-                if ($existing->id === $sessionAttempt) {
-                    return $existing;
-                }
-                throw ValidationException::withMessages(['name' => 'Identitas ini sudah masuk. Gunakan browser yang dipakai untuk memulai ujian.']);
-            }
-            if ($exam->status() !== 'Berlangsung') {
-                throw ValidationException::withMessages(['exam_password' => 'Ujian belum tersedia atau sudah berakhir.']);
-            }
             $questions = $exam->questions()->where('active', true)->with('options');
             if ($exam->question_limit) {
                 $questions->limit($exam->question_limit);
@@ -44,6 +31,10 @@ class AttemptService
             if (! $snapshot) {
                 throw ValidationException::withMessages(['exam_password' => 'Ujian belum memiliki soal aktif.']);
             }
+            if ($exam->shuffle_questions) {
+                shuffle($snapshot);
+            }
+
             $now = now();
             $deadline = $now->copy()->addMinutes($exam->duration)->min($exam->ends_at);
             $attempt = $exam->attempts()->create([
@@ -57,6 +48,41 @@ class AttemptService
 
             return $attempt;
         }, 3);
+    }
+
+    public function prepare(Exam $exam, array $data): void
+    {
+        $this->validateEntry($exam, $data, null);
+        if (! $exam->questions()->where('active', true)->exists()) {
+            throw ValidationException::withMessages(['exam_password' => 'Ujian belum memiliki soal aktif.']);
+        }
+    }
+
+    private function validateEntry(Exam $exam, array $data, ?int $sessionAttempt): array
+    {
+        if (! Hash::check($data['password'], $exam->password_hash)) {
+            throw ValidationException::withMessages(['exam_password' => 'Password ujian salah.']);
+        }
+
+        $class = $exam->classes()->find($data['class_id']);
+        if (! $class) {
+            throw ValidationException::withMessages(['class_id' => 'Kelas sudah tidak tersedia untuk ujian ini.']);
+        }
+        $name = preg_replace('/\s+/u', ' ', trim($data['name']));
+        $number = $data['number'] ?? null;
+        if ($exam->require_number && $number === null) {
+            throw ValidationException::withMessages(['number' => 'Nomor absen wajib diisi.']);
+        }
+        $identity = hash('sha256', mb_strtolower($class->name).'|'.($exam->require_number ? 'absen:'.$number : 'nama:'.mb_strtolower($name)));
+        $existing = $exam->attempts()->where('identity_hash', $identity)->first();
+        if ($existing && $existing->id !== $sessionAttempt) {
+            throw ValidationException::withMessages(['name' => 'Identitas ini sudah masuk. Gunakan browser yang dipakai untuk memulai ujian.']);
+        }
+        if (! $existing && $exam->status() !== 'Berlangsung') {
+            throw ValidationException::withMessages(['exam_password' => 'Ujian belum tersedia atau sudah berakhir.']);
+        }
+
+        return [$class, $name, $number, $identity, $existing];
     }
 
     public function save(ExamAttempt $attempt, int $questionId, mixed $value, bool $learning = false): ExamAttempt

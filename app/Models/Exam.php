@@ -10,7 +10,7 @@ class Exam extends Model
 
     protected $hidden = ['password_hash'];
 
-    protected $casts = ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'active' => 'boolean', 'show_score' => 'boolean', 'require_number' => 'boolean'];
+    protected $casts = ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'active' => 'boolean', 'show_score' => 'boolean', 'require_number' => 'boolean', 'shuffle_questions' => 'boolean'];
 
     public function teacher()
     {

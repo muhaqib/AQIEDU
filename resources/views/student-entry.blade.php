@@ -17,16 +17,16 @@
     </section>
     <section class="card p-6 sm:p-8">
         <h2 class="text-xl font-bold">Identitas peserta</h2>
+        <x-errors />
         @if($exam->status() === 'Berlangsung')
             <p class="mt-2 mb-5 text-sm text-slate-500">Isi identitas dan gunakan kata sandi dari guru.</p>
-            <x-errors />
             <form method="POST" action="{{ route('student.start',$exam->token) }}" class="space-y-4">
                 @csrf
                 <label class="label">Nama lengkap<input class="field" name="name" value="{{ old('name') }}" maxlength="120" autocomplete="name" required></label>
                 <label class="label">Kelas<select class="field" name="class_id" required><option value="">Pilih kelas</option>@foreach($exam->classes as $class)<option value="{{ $class->id }}" @selected(old('class_id')==$class->id)>{{ $class->name }}</option>@endforeach</select></label>
                 <label class="label">Nomor absen @unless($exam->require_number)<span class="font-normal text-slate-500">(opsional)</span>@endunless<input class="field" name="number" type="number" min="1" max="999" value="{{ old('number') }}" @required($exam->require_number)></label>
                 <label class="label">Kata sandi ujian<input class="field" name="exam_password" type="password" autocomplete="off" maxlength="72" required></label>
-                <button class="btn w-full">Mulai ujian <x-icon name="arrow" class="size-4" /></button>
+                <button class="btn w-full">Lanjut ke petunjuk <x-icon name="arrow" class="size-4" /></button>
             </form>
         @else
             <p class="mt-4 rounded-lg bg-slate-100 p-4 text-sm text-slate-700">{{ $exam->status()==='Terjadwal' ? 'Ujian akan dibuka sesuai jadwal.' : 'Ujian sedang tidak menerima peserta.' }}</p>

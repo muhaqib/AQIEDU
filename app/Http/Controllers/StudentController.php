@@ -7,6 +7,7 @@ use App\Models\ExamAttempt;
 use App\Services\AttemptService;
 use App\Services\LearningFeedback;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +25,7 @@ class StudentController extends Controller
         return view('student-entry', ['exam' => $exam->load('classes', 'teacher')]);
     }
 
-    public function start(Request $request, Exam $exam)
+    public function prepare(Request $request, Exam $exam)
     {
         $key = 'exam.'.$exam->id;
         if ($request->session()->has($key)) {
@@ -40,13 +41,49 @@ class StudentController extends Controller
         abort_if(RateLimiter::tooManyAttempts($rateKey, 10), 429, 'Terlalu banyak percobaan password. Coba kembali dalam satu menit.');
         $data['password'] = $data['exam_password'];
         try {
-            $attempt = $this->service->start($exam, $data, null);
+            $this->service->prepare($exam, $data);
         } catch (ValidationException $exception) {
             if (($exception->errors()['exam_password'][0] ?? null) === 'Password ujian salah.') {
                 RateLimiter::hit($rateKey, 60);
             }
             throw $exception;
         }
+        unset($data['exam_password']);
+        $request->session()->put('exam_preparation.'.$exam->id, Crypt::encrypt($data));
+
+        return redirect()->route('student.instructions', $exam->token);
+    }
+
+    public function instructions(Request $request, Exam $exam)
+    {
+        if ($request->session()->has('exam.'.$exam->id)) {
+            return redirect()->route('student.work', $exam->token);
+        }
+        if (! $request->session()->has('exam_preparation.'.$exam->id)) {
+            return redirect()->route('student.entry', $exam->token);
+        }
+
+        return response()->view('student-instructions', compact('exam'))->header('Cache-Control', 'no-store');
+    }
+
+    public function begin(Request $request, Exam $exam)
+    {
+        $key = 'exam.'.$exam->id;
+        if ($request->session()->has($key)) {
+            return redirect()->route('student.work', $exam->token);
+        }
+
+        $pending = $request->session()->pull('exam_preparation.'.$exam->id);
+        if (! $pending) {
+            return redirect()->route('student.entry', $exam->token);
+        }
+
+        try {
+            $attempt = $this->service->start($exam, Crypt::decrypt($pending), null);
+        } catch (ValidationException $exception) {
+            return redirect()->route('student.entry', $exam->token)->withErrors($exception->errors());
+        }
+
         $request->session()->put($key, $attempt->id);
 
         return redirect()->route('student.work', $exam->token);

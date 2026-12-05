@@ -28,6 +28,8 @@ Route::post('/logout', function (Request $request) {
 
 Route::middleware('auth')->prefix('guru')->group(function () {
     Route::get('/', [TeacherController::class, 'dashboard'])->name('dashboard');
+    Route::get('/profil', [TeacherController::class, 'editProfile'])->name('profile.edit');
+    Route::put('/profil', [TeacherController::class, 'updateProfile'])->name('profile.update');
     Route::get('/ujian/buat', [TeacherController::class, 'create'])->name('exams.create');
     Route::post('/ujian', [TeacherController::class, 'store'])->name('exams.store');
     Route::get('/ujian/template-soal.xlsx', [TeacherController::class, 'template'])->name('questions.template');
@@ -47,7 +49,9 @@ Route::middleware('auth')->prefix('guru')->group(function () {
 
 Route::prefix('ujian/{exam:token}')->group(function () {
     Route::get('/', [StudentController::class, 'entry'])->name('student.entry');
-    Route::post('/', [StudentController::class, 'start'])->middleware('throttle:20,1')->block(10, 10)->name('student.start');
+    Route::post('/', [StudentController::class, 'prepare'])->middleware('throttle:20,1')->block(10, 10)->name('student.start');
+    Route::get('/persiapan', [StudentController::class, 'instructions'])->name('student.instructions');
+    Route::post('/persiapan', [StudentController::class, 'begin'])->middleware('throttle:20,1')->block(10, 10)->name('student.begin');
     Route::get('/kerjakan', [StudentController::class, 'work'])->name('student.work');
     Route::post('/jawaban', [StudentController::class, 'save'])->middleware('throttle:180,1')->name('student.save');
     Route::get('/pembahasan', [StudentController::class, 'review'])->name('student.review');

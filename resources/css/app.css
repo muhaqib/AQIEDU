@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './game-receipt.css';
 @source '../views';
 @source '../js';
 
@@ -36,12 +37,19 @@
     font-family: 'Amiri', serif;
 }
 @media print {
-    body:has(.game-receipt) {
+    body:has(.game-result) {
+        min-height: 0;
         background: white;
-        color: black;
     }
-    body:has(.game-receipt) > header { display: none; }
-    .game-result { padding: 0; margin: 0 auto; width: 100%; max-width: 110mm; }
-    .game-receipt { border: 0; box-shadow: none; padding: 4mm; break-inside: avoid; }
-    .game-receipt * { color: black !important; }
+    body:has(.game-result) > header { display: none; }
+    .game-result {
+        padding: 0;
+        margin: 0 auto;
+        width: 100%;
+        max-width: 210mm;
+    }
+    .game-result .quiz-print-sheet {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
 }

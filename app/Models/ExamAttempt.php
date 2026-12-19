@@ -21,6 +21,17 @@ class ExamAttempt extends Model
         return $this->hasMany(StudentAnswer::class);
     }
 
+    public function predicate(): array
+    {
+        return match (true) {
+            $this->score >= 90 => ['label' => 'Istimewa', 'arabic' => 'ممتاز'],
+            $this->score >= 80 => ['label' => 'Sangat Baik', 'arabic' => 'جيد جداً'],
+            $this->score >= 70 => ['label' => 'Baik', 'arabic' => 'جيد'],
+            $this->score >= 60 => ['label' => 'Cukup', 'arabic' => 'مقبول'],
+            default => ['label' => 'Perlu Belajar Lagi', 'arabic' => 'يحتاج إلى التعلم'],
+        };
+    }
+
     public function encouragement(): string
     {
         // Kuis dengan 20 soal berbobot sama menghasilkan nilai kelipatan lima.

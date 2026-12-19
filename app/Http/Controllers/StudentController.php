@@ -6,6 +6,9 @@ use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Services\AttemptService;
 use App\Services\LearningFeedback;
+use ArPHP\I18N\Arabic;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\RateLimiter;
@@ -159,6 +162,35 @@ class StudentController extends Controller
 
         return response()->json(['released' => $this->learning->explanationsVisible($exam)])
             ->header('Cache-Control', 'no-store');
+    }
+
+    public function resultPdf(Request $request, Exam $exam, int $attemptId)
+    {
+        abort_unless($exam->isGame(), 404);
+        $attempt = $this->attempt($request, $exam);
+        abort_unless($attempt->id === $attemptId && $attempt->status !== 'working', 404);
+
+        $logo = 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('images/game-print-logos.png')));
+        $reference = 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('images/game-print-wreath.png')));
+        $shaper = new Arabic;
+        $arabicText = fn (string $text): string => preg_match('/\p{Arabic}/u', $text)
+            ? $shaper->utf8Glyphs($text, 200, false)
+            : $text;
+        $options = new Options;
+        $options->setTempDir(storage_path('framework/cache'));
+        $options->setFontCache(storage_path('framework/cache'));
+        $options->setFontDir(storage_path('framework/cache'));
+        $options->setChroot(resource_path('fonts'));
+        $pdf = new Dompdf($options);
+        $pdf->setPaper('A4', 'portrait');
+        $pdf->loadHtml(view('game-result-pdf', compact('exam', 'attempt', 'logo', 'reference', 'arabicText'))->render(), 'UTF-8');
+        $pdf->render();
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="hasil-kuis-'.$attempt->id.'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function nextPlayer(Request $request, Exam $exam)

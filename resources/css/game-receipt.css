@@ -1,0 +1,175 @@
+.quiz-print-sheet {
+    box-sizing: border-box;
+    width: 210mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding-top: 6mm;
+    background: white;
+    color: #174b49;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 12pt;
+    line-height: 1.25;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+.quiz-print-header {
+    position: relative;
+    height: 25mm;
+    margin-bottom: 2mm;
+}
+.quiz-print-logos {
+    margin-left: 10mm;
+    width: 55mm;
+    height: 15mm;
+}
+.quiz-print-logos img {
+    display: block;
+    width: 55mm;
+    height: 14.15mm;
+}
+
+.quiz-print-heading {
+    position: absolute;
+    top: -3mm;
+    right: 10mm;
+    width: 100mm;
+    text-align: center;
+}
+.quiz-print-arabic { font-family: 'Amiri', serif; }
+.quiz-print-heading h1 { margin: 0; font-size: 36pt; line-height: 12mm; font-weight: bold; }
+.quiz-print-heading .institution {
+    position: absolute;
+    top: 18mm;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    font-size: 19pt;
+    line-height: 8mm;
+    font-weight: bold;
+}
+
+.quiz-print-main {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+.quiz-print-information {
+    width: 58%;
+    padding: 0 5mm 0 14mm;
+    vertical-align: top;
+    overflow-wrap: break-word;
+}
+.quiz-print-title {
+    margin: 0 0 3mm;
+    font-size: 14pt;
+    font-weight: bold;
+    color: #8b641b;
+    overflow-wrap: break-word;
+}
+
+.quiz-print-details {
+    width: 79mm;
+    max-width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    text-align: left;
+}
+.quiz-print-details th,
+.quiz-print-details td {
+    padding: 1.1mm 0;
+    border-bottom: 1px dashed #174b49;
+    vertical-align: top;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+}
+.quiz-print-details th {
+    width: 51%;
+    text-align: left;
+    color: #466966;
+    font-weight: bold;
+}
+.quiz-print-details td {
+    padding-left: 2mm;
+    font-weight: bold;
+}
+.quiz-print-details tr:last-child td { font-size: 11pt; white-space: nowrap; }
+.quiz-print-advice {
+    margin-top: 8mm;
+    padding-bottom: 3mm;
+}
+.quiz-print-advice h2 {
+    margin: 0 0 1mm;
+    font-size: 14pt;
+    font-weight: bold;
+    color: #8b641b;
+}
+.quiz-print-advice p { margin: 0; font-size: 12pt; line-height: 1.5; }
+
+.quiz-print-score {
+    padding: 2mm 4mm 0 0;
+    text-align: center;
+    vertical-align: top;
+}
+.quiz-print-score p { margin: 0; }
+.quiz-print-score .result-heading {
+    margin: 0 0 4mm;
+    font-size: 19pt;
+    font-weight: bold;
+    line-height: 9mm;
+}
+
+.quiz-print-wreath {
+    position: relative;
+    width: 49mm;
+    height: 47mm;
+    margin: 0 auto;
+    overflow: hidden;
+}
+.quiz-print-wreath > img {
+    position: absolute;
+    display: block;
+    width: 49mm;
+    height: auto;
+    max-width: none;
+    left: 0;
+    top: 0;
+}
+.quiz-print-score-content {
+    position: absolute;
+    top: 11.5mm;
+    left: 10mm;
+    width: 29mm;
+    height: 24mm;
+    padding-top: 0.5mm;
+    background: white;
+    color: #174b49;
+    text-align: center;
+}
+.quiz-print-score-content .score-number {
+    font-size: 43pt;
+    line-height: 1.05;
+    font-weight: bold;
+}
+.quiz-print-score-content .score-small { font-size: 29pt; }
+.quiz-print-score .score-caption { color: #466966; font-size: 10pt; }
+.quiz-print-predicate {
+    margin-top: 2mm !important;
+    font-size: 14pt;
+    font-weight: bold;
+    color: #8b641b;
+}
+.quiz-print-score .predicate-arabic {
+    color: #8b641b;
+    font-size: 15pt;
+    line-height: 7mm;
+    font-weight: bold;
+}
+
+.quiz-print-footer {
+    margin-top: 3mm;
+    padding: 2mm 14mm 0;
+    border-top: 1px dashed #174b49;
+    color: #466966;
+    font-size: 10pt;
+}

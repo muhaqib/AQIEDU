@@ -29,6 +29,8 @@ class GameQuizTest extends TestCase
         $first = $exam->attempts()->firstOrFail();
         $this->get($work)->assertSee('مَا مَعْنَى')->assertSee('game-arabic')->assertDontSee('"key"', false);
         $this->post($next, ['attempt' => $first->id])->assertConflict();
+        $pdfUrl = route('student.pdf', [$exam->token, $first->id]);
+        $this->get($pdfUrl)->assertNotFound();
 
         foreach ($exam->questions()->get() as $index => $question) {
             $this->postJson($save, ['attempt' => $first->id, 'question' => $question->id, 'value' => $index === 4 ? 1 : 0])->assertOk();
@@ -36,12 +38,15 @@ class GameQuizTest extends TestCase
         $this->postJson($submit, ['attempt' => $first->id])->assertOk();
         $this->get($work)->assertSee('Selamat!')->assertSee('80')->assertSee('Pondok A')->assertSee('MasyaAllah, hasil yang sangat baik!')->assertSee('Selesai &amp; cetak hasil', false);
         $this->assertEquals(80, $first->fresh()->score);
+        $pdf = $this->get($pdfUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->post($next, ['attempt' => $first->id])->assertRedirect($entry);
         $this->get($entry)->assertDontSee('Pondok A')->assertSee('Mulai kuis');
         $this->get($work)->assertRedirect($entry);
 
         $this->post($entry, ['name' => 'Fatimah', 'class_name' => 'VIII', 'origin' => 'Pondok B'])->assertRedirect($work);
         $second = $exam->attempts()->where('name', 'Fatimah')->firstOrFail();
+        $this->get($pdfUrl)->assertNotFound();
         $this->postJson($submit, ['attempt' => $first->id])->assertConflict();
         $this->postJson($save, ['attempt' => $first->id, 'question' => $exam->questions()->first()->id, 'value' => 0])->assertConflict();
         $this->assertSame('working', $second->fresh()->status);
@@ -117,6 +122,26 @@ class GameQuizTest extends TestCase
             $this->assertCount(4, $question->options);
             $this->assertTrue(isset($question->options[$question->answer_key[0]]));
             $this->assertEquals(20, $question->weight);
+        }
+    }
+
+    public function test_predicate_matches_all_score_boundaries(): void
+    {
+        $attempt = new ExamAttempt;
+        foreach ([
+            [0, 'Perlu Belajar Lagi', 'يحتاج إلى التعلم'],
+            [59.99, 'Perlu Belajar Lagi', 'يحتاج إلى التعلم'],
+            [60, 'Cukup', 'مقبول'],
+            [69.99, 'Cukup', 'مقبول'],
+            [70, 'Baik', 'جيد'],
+            [79.99, 'Baik', 'جيد'],
+            [80, 'Sangat Baik', 'جيد جداً'],
+            [89.99, 'Sangat Baik', 'جيد جداً'],
+            [90, 'Istimewa', 'ممتاز'],
+            [100, 'Istimewa', 'ممتاز'],
+        ] as [$score, $label, $arabic]) {
+            $attempt->score = $score;
+            $this->assertSame(['label' => $label, 'arabic' => $arabic], $attempt->predicate());
         }
     }
 

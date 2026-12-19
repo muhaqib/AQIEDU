@@ -90,3 +90,13 @@ Referensi [deployment Laravel 13](https://laravel.com/docs/13.x/deployment). Rin
 - Pengaturan **Setelah semua peserta selesai** menggunakan target peserta jika diisi. Jika tidak ada target, pembahasan menunggu pendaftaran sesi ditutup dan peserta aktif selesai. **Setelah sesi ditutup** mengikuti jadwal akhir atau status nonaktif.
 - Peringkat pembelajaran diperbarui setiap 3 detik berdasarkan poin, jumlah benar, lalu waktu mencapai poin. [Demo pembelajaran](http://127.0.0.1:8180/ujian/demo-belajar-c5a7c7711fd34ddaa53d08e311bfa8d3) memakai kata sandi `DEMO2026`.
 - Untuk instalasi yang sudah berjalan, jalankan `composer install`, `php artisan migrate --seed` pada lingkungan lokal, dan `npm run build`. PhpSpreadsheet juga membutuhkan ekstensi PHP seperti `zip`, `gd`, dan XML. Lihat [persyaratan PhpSpreadsheet](https://phpspreadsheet.readthedocs.io/en/stable/).
+
+## Mode game kuis Arab
+
+Pilih **Game kuis Arab** saat membuat ujian, tentukan jadwal dan durasi, aktifkan, lalu tambahkan soal berbahasa Arab melalui editor atau impor Excel. Mode ini menggunakan font Amiri dan soal dengan penilaian otomatis. Peserta mengisi nama, kelas, dan asal tanpa kata sandi melalui tautan unik kuis. Setiap permainan menyimpan hasil tersendiri.
+
+Setelah soal terakhir atau waktu habis, nilai muncul otomatis. Tombol **Selesai & cetak hasil** membuka dialog cetak, kemudian mengembalikan perangkat ke formulir peserta berikutnya. Pilih printer bawaan perangkat dan ukuran kertas yang sesuai. Browser biasa memerlukan dialog cetak dan tidak menyediakan konfirmasi keberhasilan fisik pencetakan.
+
+Demo game lokal tersedia setelah menjalankan seeder demo pada [Game Kuis Bahasa Arab](http://127.0.0.1:8180/ujian/demo-game-arab-78c4b915f8074be3a6e15a902c41).
+
+Untuk bank soal game, isi **Jumlah soal** dengan 20 (nilai bawaan). Jika tersedia 100 soal aktif, sistem mengambil 20 soal secara acak tanpa pengulangan dalam satu permainan. Pilihan dan urutan soal disimpan pada attempt agar tetap sama ketika peserta memuat ulang. Jika bank berisi kurang dari jumlah yang ditetapkan, seluruh soal aktif yang dapat dinilai otomatis digunakan. Lembar hasil mencantumkan nasihat belajar dalam 21 rentang nilai, dari 0 hingga 100.

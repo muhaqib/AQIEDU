@@ -1,4 +1,6 @@
 import Alpine from 'alpinejs';
+import '@fontsource/amiri/arabic-400.css';
+import '@fontsource/amiri/arabic-700.css';
 
 const csrf = () => document.querySelector('meta[name="csrf-token"]').content;
 
@@ -229,7 +231,7 @@ Alpine.data('examSession', config => ({
         try {
             while (Object.keys(this.pending).length) {
                 const [question, item] = Object.entries(this.pending)[0];
-                const result = await post(this.saveUrl, {question: Number(question), value: item.value});
+                const result = await post(this.saveUrl, {attempt: this.attempt, question: Number(question), value: item.value});
                 if (result.closed) {
                     this.leave(this.workUrl);
                     return false;
@@ -272,7 +274,7 @@ Alpine.data('examSession', config => ({
                 this.submitting = false;
                 return;
             }
-            const {url} = await post(this.submitUrl, {});
+            const {url} = await post(this.submitUrl, {attempt: this.attempt});
             this.leave(url);
         } catch {
             this.nextSubmit = performance.now() + 3000;
@@ -281,6 +283,20 @@ Alpine.data('examSession', config => ({
         }
     },
 }));
+
+Alpine.data('gameReceipt', () => ({
+    printing: false,
+    printAndNext() {
+        if (this.printing) return;
+        this.printing = true;
+        window.addEventListener('afterprint', () => this.$refs.next.requestSubmit(), {once: true});
+        window.print();
+    },
+}));
+
+window.addEventListener('pageshow', event => {
+    if (event.persisted && document.querySelector('[data-game-page]')) window.location.reload();
+});
 
 window.Alpine = Alpine;
 Alpine.start();

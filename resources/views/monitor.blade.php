@@ -45,19 +45,20 @@
         <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-5"><h2 class="text-lg font-bold">Peserta ujian</h2><span class="badge badge-live" x-text="label">Diperbarui setiap 8 detik</span></div>
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead class="table-head"><tr><th>Nama siswa</th><th>Kelas</th><th>Status</th><th>Progress</th><th>Poin</th><th>Nilai</th><th>Mulai</th></tr></thead>
+                <thead class="table-head"><tr><th>Nama siswa</th><th>Kelas</th>@if($exam->isGame())<th>Asal</th>@endif<th>Status</th><th>Progress</th><th>Poin</th><th>Nilai</th><th>Mulai</th></tr></thead>
                 <tbody x-cloak>
                     <template x-for="row in rows" :key="row.url">
                         <tr class="table-row">
                             <td><a class="font-semibold text-brand-700 hover:underline" :href="row.url" x-text="row.name"></a></td>
                             <td x-text="row.class"></td>
+                            @if($exam->isGame())<td x-text="row.origin"></td>@endif
                             <td><span class="badge" :class="{'badge-live':row.code==='submitted','badge-working':row.code==='working','badge-expired':row.code==='expired'}" x-text="row.status"></span></td>
                             <td><div class="min-w-20"><div class="mb-1 text-xs" x-text="row.answered + ' / ' + row.total"></div><div class="bar"><span :style="{width: (row.answered / row.total * 100)+'%'}"></span></div></div></td>
                             <td class="whitespace-nowrap" x-text="row.points + ' / ' + row.max"></td>
                             <td x-text="row.score ?? '—'"></td><td x-text="row.time"></td>
                         </tr>
                     </template>
-                    <tr x-show="rows.length===0"><td colspan="7" class="p-6 text-center text-slate-500">Belum ada peserta.</td></tr>
+                    <tr x-show="rows.length===0"><td colspan="{{ $exam->isGame() ? 8 : 7 }}" class="p-6 text-center text-slate-500">Belum ada peserta.</td></tr>
                 </tbody>
             </table>
         </div>

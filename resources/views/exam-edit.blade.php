@@ -18,33 +18,36 @@
 <div class="grid items-start gap-5 xl:grid-cols-2">
     <section class="card p-5 sm:p-6">
         <h2 class="mb-5 text-lg font-bold">Pengaturan ujian</h2>
-        <form method="POST" action="{{ $exam->exists ? route('exams.update',$exam) : route('exams.store') }}" class="grid gap-4 sm:grid-cols-2">
+        <form x-data="{mode: @js(old('mode',$exam->mode ?? 'exam'))}" method="POST" action="{{ $exam->exists ? route('exams.update',$exam) : route('exams.store') }}" class="grid gap-4 sm:grid-cols-2">
             @csrf
             @if($exam->exists) @method('PUT') @endif
             <label class="label sm:col-span-2">Nama ujian<input class="field" name="title" value="{{ old('title',$exam->title) }}" required></label>
             <label class="label">Mata pelajaran<input class="field" name="subject" value="{{ old('subject',$exam->subject) }}" required></label>
-            <label class="label">Kelas <span class="font-normal text-slate-500">(pisahkan dengan koma)</span><input class="field" name="classes" value="{{ old('classes',$exam->exists ? $exam->classes->pluck('name')->implode(', ') : '') }}" placeholder="VII A, VII B" required></label>
+            <label class="label" x-show="mode !== 'game'">Kelas <span class="font-normal text-slate-500">(pisahkan dengan koma)</span><input class="field" name="classes" value="{{ old('classes',$exam->exists ? $exam->classes->pluck('name')->implode(', ') : '') }}" placeholder="VII A, VII B" :required="mode !== 'game'"></label>
             <label class="label">Mulai (WIB)<input type="datetime-local" class="field" name="starts_at" value="{{ old('starts_at',$exam->starts_at?->format('Y-m-d\TH:i')) }}" required></label>
             <label class="label">Berakhir (WIB)<input type="datetime-local" class="field" name="ends_at" value="{{ old('ends_at',$exam->ends_at?->format('Y-m-d\TH:i')) }}" required></label>
             <label class="label">Durasi (menit)<input type="number" class="field" min="1" max="600" name="duration" value="{{ old('duration',$exam->duration ?? 30) }}" required></label>
-            <label class="label">Jumlah soal<input type="number" class="field" min="1" max="500" name="question_limit" value="{{ old('question_limit',$exam->question_limit) }}" placeholder="Semua soal aktif"></label>
+            <label class="label">Jumlah soal<input type="number" class="field" min="1" max="500" name="question_limit" value="{{ old('question_limit',$exam->questionLimit()) }}" :placeholder="mode === 'game' ? '20 soal acak' : 'Semua soal aktif'">
+                <span x-show="mode === 'game'" class="mt-1 block text-xs font-normal text-slate-500">Default 20 soal yang diambil secara acak dari seluruh bank soal aktif.</span></label>
             <label class="label sm:col-span-2">Target peserta <span class="font-normal text-slate-500">(opsional)</span><input type="number" class="field" min="1" max="100000" name="expected_participants" value="{{ old('expected_participants',$exam->expected_participants) }}" placeholder="Untuk menghitung peserta yang belum mulai"></label>
             @if(!$exam->exists || now()->lt($exam->starts_at))
-                <label class="label sm:col-span-2">Kata sandi ujian<input type="password" class="field" name="exam_password" minlength="4" maxlength="72" autocomplete="new-password" @required(!$exam->exists) placeholder="{{ $exam->exists ? 'Kosongkan untuk mempertahankan' : 'Minimal 4 karakter' }}"></label>
+                <label class="label sm:col-span-2" x-show="mode !== 'game'">Kata sandi ujian<input type="password" class="field" name="exam_password" minlength="4" maxlength="72" autocomplete="new-password" :required="mode !== 'game' && @js(!$exam->exists)" placeholder="{{ $exam->exists ? 'Kosongkan untuk mempertahankan' : 'Minimal 4 karakter' }}"></label>
             @endif
-            <label class="label">Mode<select name="mode" class="field">
-                <option value="exam" @selected(old('mode',$exam->mode) !== 'learning')>Ujian reguler</option>
+            <label class="label">Mode<select name="mode" class="field" x-model="mode">
+                <option value="exam" @selected(old('mode',$exam->mode ?? 'exam') === 'exam')>Ujian reguler</option>
                 <option value="learning" @selected(old('mode',$exam->mode) === 'learning')>Pembelajaran interaktif</option>
+                <option value="game" @selected(old('mode',$exam->mode) === 'game')>Game kuis Arab</option>
             </select></label>
-            <label class="label">Rilis pembahasan pembelajaran<select name="explanation_release" class="field">
+            <label class="label" x-show="mode === 'learning'">Rilis pembahasan pembelajaran<select name="explanation_release" class="field">
                 @foreach(['immediate'=>'Setelah menjawab','all_finished'=>'Setelah semua peserta selesai','closed'=>'Setelah sesi ditutup'] as $code=>$label)
                     <option value="{{ $code }}" @selected(old('explanation_release',$exam->explanation_release ?? 'immediate') === $code)>{{ $label }}</option>
                 @endforeach
             </select></label>
+            <p x-show="mode === 'game'" class="rounded-lg bg-brand-50 p-3 text-sm text-brand-700 sm:col-span-2">Peserta mengisi nama, kelas, dan asal. Kuis memakai soal yang dinilai otomatis, menampilkan nilai, dan mencetak hasil untuk setiap peserta. Soal esai tidak diikutkan. Setiap peserta mendapat pilihan soal dan urutan acak dari bank soal aktif.</p>
             <div class="space-y-2 rounded-xl bg-slate-50 p-4 sm:col-span-2">
                 @foreach(['active'=>'Aktifkan ujian','show_score'=>'Tampilkan nilai ke siswa','require_number'=>'Wajibkan nomor absen','shuffle_questions'=>'Acak urutan soal untuk setiap murid'] as $field=>$label)
                     <input type="hidden" name="{{ $field }}" value="0">
-                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-brand-600" name="{{ $field }}" value="1" @checked(old($field,$exam->$field))> {{ $label }}</label>
+                    <label class="flex items-center gap-2 text-sm" x-show="mode !== 'game' || !@js(in_array($field,['show_score','require_number','shuffle_questions']))"><input :disabled="mode === 'game' && @js(in_array($field,['show_score','require_number','shuffle_questions']))" type="checkbox" class="size-4 accent-brand-600" name="{{ $field }}" value="1" @checked(old($field,$exam->$field))> {{ $label }}</label>
                 @endforeach
             </div>
             <div class="sm:col-span-2"><button class="btn">Simpan ujian</button></div>

@@ -6,7 +6,7 @@
     <a class="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-600 print:hidden" href="{{ route('exams.show',$exam) }}"><x-icon name="back" class="size-4" /> Pengaturan ujian</a>
     <section class="card p-6 text-center print:border-0 print:shadow-none">
         <h1 class="text-2xl font-bold">{{ $exam->title }}</h1>
-        <p class="mt-1 text-sm text-slate-600">{{ $exam->subject }} · {{ $exam->classes()->pluck('name')->implode(', ') }}</p>
+        <p class="mt-1 text-sm text-slate-600">{{ $exam->subject }} @unless($exam->isGame()) · {{ $exam->classes()->pluck('name')->implode(', ') }} @endunless</p>
         <img src="data:image/svg+xml;base64,{{ $qr }}" class="mx-auto my-4 size-56 max-w-full sm:size-64" width="256" height="256" alt="Kode QR untuk tautan ujian">
         @if($password !== null)
             <div class="mx-auto w-fit max-w-full rounded-xl bg-brand-50 px-6 py-3">
@@ -23,7 +23,7 @@
             <p class="mt-4 text-sm text-amber-800 print:hidden">QR ini memakai alamat lokal. Buka panel dari domain atau alamat jaringan yang dapat diakses siswa sebelum mencetak QR untuk dibagikan.</p>
         @endif
     </section>
-    @if($password === null)
+    @if($password === null && !$exam->isGame())
         <form method="POST" action="{{ route('exams.share',$exam) }}" class="card mt-4 p-5 print:hidden">
             @csrf
             <x-errors />

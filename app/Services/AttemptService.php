@@ -6,6 +6,7 @@ use App\Models\Exam;
 use App\Models\ExamAttempt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AttemptService
@@ -14,14 +15,17 @@ class AttemptService
     {
         return DB::transaction(function () use ($exam, $data, $sessionAttempt) {
             $exam = Exam::lockForUpdate()->findOrFail($exam->id);
-            [$class, $name, $number, $identity, $existing] = $this->validateEntry($exam, $data, $sessionAttempt);
+            [$className, $name, $number, $identity, $existing] = $this->validateEntry($exam, $data, $sessionAttempt);
             if ($existing) {
                 return $existing;
             }
 
-            $questions = $exam->questions()->where('active', true)->with('options');
-            if ($exam->question_limit) {
-                $questions->limit($exam->question_limit);
+            $questions = $exam->playableQuestions()->with('options');
+            if ($exam->isGame()) {
+                $questions->reorder()->inRandomOrder();
+            }
+            if ($exam->questionLimit()) {
+                $questions->limit($exam->questionLimit());
             }
             $snapshot = $questions->get()->map(fn ($q) => [
                 'id' => $q->id, 'type' => $q->type, 'prompt' => $q->prompt,
@@ -31,14 +35,15 @@ class AttemptService
             if (! $snapshot) {
                 throw ValidationException::withMessages(['exam_password' => 'Ujian belum memiliki soal aktif.']);
             }
-            if ($exam->shuffle_questions) {
+            if (! $exam->isGame() && $exam->shuffle_questions) {
                 shuffle($snapshot);
             }
 
             $now = now();
             $deadline = $now->copy()->addMinutes($exam->duration)->min($exam->ends_at);
             $attempt = $exam->attempts()->create([
-                'identity_hash' => $identity, 'name' => $name, 'class_name' => $class->name, 'number' => $number,
+                'identity_hash' => $identity, 'name' => $name, 'class_name' => $className, 'number' => $number,
+                'origin' => $exam->isGame() ? $data['origin'] : null,
                 'snapshot' => $snapshot, 'max_points' => array_sum(array_column($snapshot, 'weight')),
                 'status' => 'working', 'started_at' => $now, 'deadline' => $deadline,
                 'points_reached_at' => $now->format('Y-m-d H:i:s.u'),
@@ -53,18 +58,34 @@ class AttemptService
     public function prepare(Exam $exam, array $data): void
     {
         $this->validateEntry($exam, $data, null);
-        if (! $exam->questions()->where('active', true)->exists()) {
+        if (! $exam->playableQuestions()->exists()) {
             throw ValidationException::withMessages(['exam_password' => 'Ujian belum memiliki soal aktif.']);
         }
     }
 
     private function validateEntry(Exam $exam, array $data, ?int $sessionAttempt): array
     {
-        if (! Hash::check($data['password'], $exam->password_hash)) {
+        if ($exam->isGame()) {
+            if ($exam->status() !== 'Berlangsung') {
+                throw ValidationException::withMessages(['name' => 'Kuis belum tersedia atau sudah berakhir.']);
+            }
+
+            $validated = validator($data, [
+                'name' => 'required|string|max:120',
+                'class_name' => 'required|string|max:80',
+                'origin' => 'required|string|max:160',
+            ])->validate();
+            // Setiap permainan memiliki attempt sendiri, termasuk jika peserta ingin bermain kembali.
+            $identity = hash('sha256', (string) Str::uuid());
+
+            return [$validated['class_name'], $validated['name'], null, $identity, null];
+        }
+
+        if (! Hash::check($data['password'] ?? '', $exam->password_hash)) {
             throw ValidationException::withMessages(['exam_password' => 'Password ujian salah.']);
         }
 
-        $class = $exam->classes()->find($data['class_id']);
+        $class = $exam->classes()->find($data['class_id'] ?? null);
         if (! $class) {
             throw ValidationException::withMessages(['class_id' => 'Kelas sudah tidak tersedia untuk ujian ini.']);
         }
@@ -82,7 +103,7 @@ class AttemptService
             throw ValidationException::withMessages(['exam_password' => 'Ujian belum tersedia atau sudah berakhir.']);
         }
 
-        return [$class, $name, $number, $identity, $existing];
+        return [$class->name, $name, $number, $identity, $existing];
     }
 
     public function save(ExamAttempt $attempt, int $questionId, mixed $value, bool $learning = false): ExamAttempt

@@ -9,7 +9,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         if (app()->environment('local', 'testing')) {
-            $this->call([DemoSeeder::class, LearningDemoSeeder::class]);
+            $this->call([DemoSeeder::class, LearningDemoSeeder::class, GameDemoSeeder::class]);
         }
     }
 }

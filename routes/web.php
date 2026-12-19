@@ -53,7 +53,8 @@ Route::prefix('ujian/{exam:token}')->group(function () {
     Route::get('/persiapan', [StudentController::class, 'instructions'])->name('student.instructions');
     Route::post('/persiapan', [StudentController::class, 'begin'])->middleware('throttle:20,1')->block(10, 10)->name('student.begin');
     Route::get('/kerjakan', [StudentController::class, 'work'])->name('student.work');
-    Route::post('/jawaban', [StudentController::class, 'save'])->middleware('throttle:180,1')->name('student.save');
+    Route::post('/jawaban', [StudentController::class, 'save'])->middleware('throttle:180,1')->block(10, 10)->name('student.save');
     Route::get('/pembahasan', [StudentController::class, 'review'])->name('student.review');
-    Route::post('/submit', [StudentController::class, 'submit'])->name('student.submit');
+    Route::post('/peserta-berikutnya', [StudentController::class, 'nextPlayer'])->block(10, 10)->name('student.next');
+    Route::post('/submit', [StudentController::class, 'submit'])->block(10, 10)->name('student.submit');
 });

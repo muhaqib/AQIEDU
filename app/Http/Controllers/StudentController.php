@@ -22,7 +22,7 @@ class StudentController extends Controller
             return redirect()->route('student.work', $exam->token);
         }
 
-        return view('student-entry', ['exam' => $exam->load('classes', 'teacher')]);
+        return response()->view('student-entry', ['exam' => $exam->load('classes', 'teacher')])->header('Cache-Control', 'no-store');
     }
 
     public function prepare(Request $request, Exam $exam)
@@ -31,6 +31,18 @@ class StudentController extends Controller
         if ($request->session()->has($key)) {
             return redirect()->route('student.work', $exam->token);
         }
+        if ($exam->isGame()) {
+            $data = $request->validate([
+                'name' => 'required|string|max:120',
+                'class_name' => 'required|string|max:80',
+                'origin' => 'required|string|max:160',
+            ]);
+            $attempt = $this->service->start($exam, $data, null);
+            $request->session()->put($key, $attempt->id);
+
+            return redirect()->route('student.work', $exam->token);
+        }
+
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'class_id' => ['required', 'integer', Rule::exists('exam_classes', 'id')->where('exam_id', $exam->id)],
@@ -91,7 +103,12 @@ class StudentController extends Controller
 
     private function attempt(Request $request, Exam $exam): ExamAttempt
     {
-        return $exam->attempts()->findOrFail($request->session()->get('exam.'.$exam->id));
+        $attempt = $exam->attempts()->findOrFail($request->session()->get('exam.'.$exam->id));
+        if ($exam->isGame() && $request->isMethod('post')) {
+            abort_unless((string) $request->input('attempt') === (string) $attempt->id, 409, 'Sesi peserta sudah berganti.');
+        }
+
+        return $attempt;
     }
 
     public function work(Request $request, Exam $exam)
@@ -102,6 +119,10 @@ class StudentController extends Controller
         $attempt = $this->service->close($this->attempt($request, $exam));
         $feedback = $this->learning->forAttempt($exam, $attempt);
         if ($attempt->status !== 'working') {
+            if ($exam->isGame()) {
+                return response()->view('game-result', compact('attempt', 'exam'))->header('Cache-Control', 'no-store');
+            }
+
             $pendingReview = $exam->isLearning() && ! $this->learning->explanationsVisible($exam);
 
             return response()->view('student-result', compact('attempt', 'exam', 'feedback', 'pendingReview'))->header('Cache-Control', 'no-store');
@@ -138,6 +159,16 @@ class StudentController extends Controller
 
         return response()->json(['released' => $this->learning->explanationsVisible($exam)])
             ->header('Cache-Control', 'no-store');
+    }
+
+    public function nextPlayer(Request $request, Exam $exam)
+    {
+        abort_unless($exam->isGame(), 404);
+        $attempt = $this->service->close($this->attempt($request, $exam));
+        abort_if($attempt->status === 'working', 409);
+        $request->session()->forget(['exam.'.$exam->id, 'exam_preparation.'.$exam->id]);
+
+        return redirect()->route('student.entry', $exam->token);
     }
 
     public function submit(Request $request, Exam $exam)

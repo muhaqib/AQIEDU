@@ -91,17 +91,18 @@ class TeacherController extends Controller
 
     private function persistExam(Request $request, Exam $exam)
     {
+        $game = ($request->input('mode') ?? $exam->mode) === 'game';
         $data = $request->validate([
             'title' => 'required|string|max:160', 'subject' => 'required|string|max:120',
-            'classes' => 'required|string|max:1500', 'duration' => 'required|integer|min:1|max:600',
+            'classes' => ($game ? 'nullable' : 'required').'|string|max:1500', 'duration' => 'required|integer|min:1|max:600',
             'question_limit' => 'nullable|integer|min:1|max:500',
-            'mode' => 'nullable|in:exam,learning', 'explanation_release' => 'nullable|in:immediate,all_finished,closed',
+            'mode' => 'nullable|in:exam,learning,game', 'explanation_release' => 'nullable|in:immediate,all_finished,closed',
             'expected_participants' => 'nullable|integer|min:1|max:100000',
             'starts_at' => 'required|date', 'ends_at' => 'required|date|after:starts_at',
-            'exam_password' => ($exam->exists ? 'nullable' : 'required').'|string|min:4|max:72',
+            'exam_password' => ($exam->exists || $game ? 'nullable' : 'required').'|string|min:4|max:72',
         ]);
-        $classes = collect(explode(',', $data['classes']))->map(fn ($class) => trim($class))->filter(fn ($class) => $class !== '')->unique(fn ($class) => mb_strtolower($class))->values();
-        if ($classes->isEmpty() || $classes->contains(fn ($class) => mb_strlen($class) > 80)) {
+        $classes = collect(explode(',', $data['classes'] ?? ''))->map(fn ($class) => trim($class))->filter(fn ($class) => $class !== '')->unique(fn ($class) => mb_strtolower($class))->values();
+        if ((! $game && $classes->isEmpty()) || $classes->contains(fn ($class) => mb_strlen($class) > 80)) {
             throw ValidationException::withMessages(['classes' => 'Masukkan kelas yang valid. Panjang maksimum kelas adalah 80 karakter.']);
         }
 
@@ -125,8 +126,17 @@ class TeacherController extends Controller
             if (! empty($data['exam_password'])) {
                 $exam->password_hash = Hash::make($data['exam_password']);
             }
+            if (! $exam->password_hash) {
+                $exam->password_hash = Hash::make(Str::random(48));
+            }
             foreach (['active', 'show_score', 'require_number', 'shuffle_questions'] as $field) {
                 $exam->$field = $request->boolean($field);
+            }
+            if ($exam->isGame()) {
+                $exam->show_score = true;
+                $exam->require_number = false;
+                $exam->question_limit ??= 20;
+                $exam->shuffle_questions = true;
             }
             $exam->save();
             $exam->classes()->whereNotIn('name', $classes)->delete();
@@ -214,7 +224,7 @@ class TeacherController extends Controller
         $summary = $exam->attempts()->selectRaw("count(*) as total, sum(case when status = 'working' then 1 else 0 end) as working, sum(case when status != 'working' then 1 else 0 end) as finished, sum(case when late then 1 else 0 end) as late, avg(score) as average, max(score) as highest, min(score) as lowest")->first();
         $attempts = $exam->attempts()->orderByDesc('started_at')->orderByDesc('id')->paginate(30)->withQueryString();
         $rows = $attempts->map(fn ($attempt) => [
-            'name' => $attempt->name, 'class' => $attempt->class_name, 'status' => ExamAttempt::LABELS[$attempt->status],
+            'name' => $attempt->name, 'class' => $attempt->class_name, 'origin' => $attempt->origin, 'status' => ExamAttempt::LABELS[$attempt->status],
             'code' => $attempt->status, 'answered' => $attempt->answered, 'total' => count($attempt->snapshot),
             'points' => $attempt->points, 'max' => $attempt->max_points, 'score' => $attempt->score,
             'time' => $attempt->started_at->format('H:i'), 'url' => route('exams.participant', [$exam, $attempt]),
@@ -285,13 +295,13 @@ class TeacherController extends Controller
         return response()->streamDownload(function () use ($exam) {
             $stream = fopen('php://output', 'w');
             fwrite($stream, "\xEF\xBB\xBF");
-            fputcsv($stream, ['Nama', 'Kelas', 'Absen', 'Status', 'Benar', 'Salah', 'Kosong', 'Poin', 'Maksimum', 'Nilai', 'Durasi (detik)', 'Waktu submit'], ',', '"', '');
+            fputcsv($stream, ['Nama', 'Kelas', ...($exam->isGame() ? ['Asal'] : []), 'Absen', 'Status', 'Benar', 'Salah', 'Kosong', 'Poin', 'Maksimum', 'Nilai', 'Durasi (detik)', 'Waktu submit'], ',', '"', '');
             $safe = fn ($value) => preg_match('/^[=+\-@\s]/u', $value) ? "'".$value : $value;
             $exam->attempts()->where('status', '!=', 'working')
                 ->withCount(['answers as correct_count' => fn ($q) => $q->where('correct', true), 'answers as incorrect_count' => fn ($q) => $q->where('correct', false)])
-                ->chunkById(200, function ($attempts) use ($stream, $safe) {
+                ->chunkById(200, function ($attempts) use ($stream, $safe, $exam) {
                     foreach ($attempts as $attempt) {
-                        fputcsv($stream, [$safe($attempt->name), $safe($attempt->class_name), $attempt->number,
+                        fputcsv($stream, [$safe($attempt->name), $safe($attempt->class_name), ...($exam->isGame() ? [$safe($attempt->origin ?? '')] : []), $attempt->number,
                             ExamAttempt::LABELS[$attempt->status], $attempt->correct_count, $attempt->incorrect_count,
                             count($attempt->snapshot) - $attempt->answered, $attempt->points, $attempt->max_points,
                             $attempt->score, $attempt->durationSeconds(), $attempt->submitted_at->format('Y-m-d H:i:s')], ',', '"', '');

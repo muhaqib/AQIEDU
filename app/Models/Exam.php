@@ -37,6 +37,23 @@ class Exam extends Model
         return $this->mode === 'learning';
     }
 
+    public function isGame(): bool
+    {
+        return $this->mode === 'game';
+    }
+
+    public function questionLimit(): ?int
+    {
+        return $this->question_limit ?? ($this->isGame() ? 20 : null);
+    }
+
+    public function playableQuestions()
+    {
+        $questions = $this->questions()->where('active', true);
+
+        return $this->isGame() ? $questions->where('type', '!=', 'essay') : $questions;
+    }
+
     public function status(): string
     {
         if (! $this->active) {

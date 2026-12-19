@@ -1,0 +1,144 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Exam;
+use App\Models\ExamAttempt;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Database\Seeders\GameDemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class GameQuizTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_game_scores_and_resets_shared_device_without_access_to_previous_attempt(): void
+    {
+        $exam = $this->createGame();
+        $entry = route('student.entry', $exam->token);
+        $work = route('student.work', $exam->token);
+        $next = route('student.next', $exam->token);
+        $save = route('student.save', $exam->token);
+        $submit = route('student.submit', $exam->token);
+
+        $this->get($entry)->assertSee('Asal')->assertDontSee('Kata sandi ujian');
+        $this->post($entry, ['name' => 'Ali', 'class_name' => 'VII A'])->assertSessionHasErrors('origin');
+        $this->post($entry, ['name' => 'Ali', 'class_name' => 'VII A', 'origin' => 'Pondok A'])->assertRedirect($work);
+        $first = $exam->attempts()->firstOrFail();
+        $this->get($work)->assertSee('مَا مَعْنَى')->assertSee('game-arabic')->assertDontSee('"key"', false);
+        $this->post($next, ['attempt' => $first->id])->assertConflict();
+
+        foreach ($exam->questions()->get() as $index => $question) {
+            $this->postJson($save, ['attempt' => $first->id, 'question' => $question->id, 'value' => $index === 4 ? 1 : 0])->assertOk();
+        }
+        $this->postJson($submit, ['attempt' => $first->id])->assertOk();
+        $this->get($work)->assertSee('Selamat!')->assertSee('80')->assertSee('Pondok A')->assertSee('MasyaAllah, hasil yang sangat baik!')->assertSee('Selesai &amp; cetak hasil', false);
+        $this->assertEquals(80, $first->fresh()->score);
+        $this->post($next, ['attempt' => $first->id])->assertRedirect($entry);
+        $this->get($entry)->assertDontSee('Pondok A')->assertSee('Mulai kuis');
+        $this->get($work)->assertRedirect($entry);
+
+        $this->post($entry, ['name' => 'Fatimah', 'class_name' => 'VIII', 'origin' => 'Pondok B'])->assertRedirect($work);
+        $second = $exam->attempts()->where('name', 'Fatimah')->firstOrFail();
+        $this->postJson($submit, ['attempt' => $first->id])->assertConflict();
+        $this->postJson($save, ['attempt' => $first->id, 'question' => $exam->questions()->first()->id, 'value' => 0])->assertConflict();
+        $this->assertSame('working', $second->fresh()->status);
+        $this->assertSame(0, $second->answers()->count());
+
+        $this->travel(4)->minutes();
+        $this->get($work)->assertSee('Waktu kuis habis.')->assertSee('Selamat!')->assertSee('Pondok B')->assertSee('Setiap langkah pertama adalah awal keberhasilan.');
+        $this->assertEquals(0, $second->fresh()->score);
+        $this->post($next, ['attempt' => $second->id])->assertRedirect($entry);
+        $this->assertEquals(80, $first->fresh()->score);
+
+        $this->actingAs($exam->teacher);
+        $this->getJson(route('exams.monitor', $exam))->assertJsonFragment(['origin' => 'Pondok A']);
+        $csv = $this->get(route('exams.export', $exam))->streamedContent();
+        $this->assertStringContainsString('Asal', $csv);
+        $this->assertStringContainsString('Pondok A', $csv);
+    }
+
+    public function test_game_draws_twenty_distinct_questions_from_the_whole_bank_for_each_player(): void
+    {
+        $exam = $this->createGame();
+        $this->assertEquals(20, $exam->question_limit);
+
+        for ($position = 6; $position <= 100; $position++) {
+            $exam->questions()->create([
+                'type' => 'short', 'prompt' => 'Soal '.$position, 'answer_key' => ['نعم'],
+                'weight' => 5, 'position' => $position, 'active' => true,
+            ]);
+        }
+        $entry = route('student.entry', $exam->token);
+        $work = route('student.work', $exam->token);
+        $this->get($entry)->assertSee('20 soal acak');
+        $this->post($entry, ['name' => 'Ahmad', 'class_name' => 'VII', 'origin' => 'Sekolah A'])->assertRedirect($work);
+        $first = $exam->attempts()->firstOrFail();
+        $firstIds = collect($first->snapshot)->pluck('id');
+        $this->assertCount(20, $firstIds->unique());
+        $this->assertNotEmpty($firstIds->diff($exam->questions()->limit(20)->pluck('id')));
+        $this->get($work)->assertViewHas('questions', fn ($questions) => array_column($questions, 'id') === $firstIds->all());
+        $this->postJson(route('student.submit', $exam->token), ['attempt' => $first->id])->assertOk();
+        $this->post(route('student.next', $exam->token), ['attempt' => $first->id])->assertRedirect($entry);
+
+        $this->post($entry, ['name' => 'Fatimah', 'class_name' => 'VII', 'origin' => 'Sekolah B'])->assertRedirect($work);
+        $second = $exam->attempts()->where('name', 'Fatimah')->firstOrFail();
+        $secondIds = collect($second->snapshot)->pluck('id');
+        $this->assertCount(20, $secondIds->unique());
+        $this->assertNotSame($firstIds->sort()->values()->all(), $secondIds->sort()->values()->all());
+        $this->assertEquals(array_sum(array_column($second->snapshot, 'weight')), $second->max_points);
+        $this->assertCount(100, $exam->questions);
+    }
+
+    public function test_game_encouragement_is_distinct_for_all_twenty_question_score_steps(): void
+    {
+        $attempt = new ExamAttempt;
+        $messages = [];
+        foreach (range(0, 100, 5) as $score) {
+            $attempt->score = $score;
+            $messages[] = $attempt->encouragement();
+        }
+        $this->assertCount(21, array_unique($messages));
+    }
+
+    public function test_arabic_game_demo_seeds_one_hundred_questions_without_duplicates(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $this->seed(GameDemoSeeder::class);
+        $this->seed(GameDemoSeeder::class);
+        $exam = Exam::where('token', 'demo-game-arab-78c4b915f8074be3a6e15a902c41')->firstOrFail();
+        $this->assertEquals(20, $exam->question_limit);
+        $this->assertCount(100, $exam->playableQuestions()->get());
+        $questions = $exam->questions()->with('options')->get();
+        $this->assertCount(100, $questions->pluck('prompt')->unique());
+        foreach ($questions as $question) {
+            $this->assertCount(4, $question->options);
+            $this->assertTrue(isset($question->options[$question->answer_key[0]]));
+            $this->assertEquals(20, $question->weight);
+        }
+    }
+
+    private function createGame(): Exam
+    {
+        $teacher = User::factory()->create();
+        $this->actingAs($teacher)->post(route('exams.store'), [
+            'title' => 'Game Arab', 'subject' => 'Bahasa Arab', 'mode' => 'game',
+            'duration' => 3, 'starts_at' => now()->subMinute()->toDateTimeString(),
+            'ends_at' => now()->addHour()->toDateTimeString(), 'active' => true,
+        ])->assertSessionHasNoErrors();
+        $exam = Exam::where('user_id', $teacher->id)->firstOrFail();
+        $this->assertTrue($exam->isGame());
+        for ($i = 1; $i <= 5; $i++) {
+            $this->post(route('questions.store', $exam), [
+                'type' => 'choice', 'prompt' => 'مَا مَعْنَى كِتَابٌ؟ '.$i,
+                'options' => "كِتَابٌ\nقَلَمٌ", 'key' => '1',
+                'weight' => 20, 'position' => $i, 'active' => true,
+            ])->assertSessionHasNoErrors();
+        }
+        $this->post('/logout');
+
+        return $exam;
+    }
+}

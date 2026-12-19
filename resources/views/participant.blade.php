@@ -4,7 +4,7 @@
 @section('content')
 <a class="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-brand-700" href="{{ route('exams.monitor',$exam) }}"><x-icon name="back" class="size-4" /> Monitor ujian</a>
 <h1 class="text-3xl font-bold tracking-tight">{{ $attempt->name }}</h1>
-<p class="mt-2 text-sm text-slate-600">{{ $attempt->class_name }} @if($attempt->number) · Absen {{ $attempt->number }} @endif · {{ \App\Models\ExamAttempt::LABELS[$attempt->status] }}</p>
+<p class="mt-2 text-sm text-slate-600">{{ $attempt->class_name }} @if($attempt->origin) · {{ $attempt->origin }} @endif @if($attempt->number) · Absen {{ $attempt->number }} @endif · {{ \App\Models\ExamAttempt::LABELS[$attempt->status] }}</p>
 <div class="my-6 grid grid-cols-2 gap-3 md:grid-cols-4">
     @foreach(['Poin'=>$attempt->points.' / '.$attempt->max_points,'Nilai'=>$attempt->score ?? '—','Benar'=>$answers->whereStrict('correct', true)->count(),'Salah'=>$answers->whereStrict('correct', false)->count(),'Kosong'=>count($attempt->snapshot)-$attempt->answered,'Mulai'=>$attempt->started_at->format('d/m H:i:s'),'Submit'=>$attempt->submitted_at?->format('d/m H:i:s') ?? '—','Durasi'=>gmdate('H:i:s',$attempt->durationSeconds())] as $label=>$value)
         <div class="card p-4"><p class="text-sm text-slate-600">{{ $label }}</p><p class="mt-1 text-lg font-bold">{{ $value }}</p></div>

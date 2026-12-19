@@ -8,6 +8,8 @@ class Question extends Model
 {
     public const TYPES = ['choice' => 'Pilihan ganda', 'multiple' => 'Pilihan ganda kompleks', 'boolean' => 'Benar atau salah', 'short' => 'Isian singkat', 'essay' => 'Esai'];
 
+    public const DIFFICULTIES = ['basic' => 'Dasar', 'intermediate' => 'Menengah', 'advanced' => 'Lanjut'];
+
     protected $guarded = ['id'];
 
     protected $hidden = ['answer_key'];

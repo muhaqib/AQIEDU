@@ -19,7 +19,7 @@
             @forelse($exams as $exam)
                 <tr class="table-row">
                     <td><a class="font-semibold text-slate-900 hover:text-brand-700" href="{{ route('exams.show',$exam) }}">{{ $exam->title }}</a><p class="mt-1 text-xs text-slate-500">{{ $exam->subject }}</p></td>
-                    <td class="whitespace-nowrap text-slate-600">{{ $exam->starts_at->format('d/m/Y, H:i') }}</td><td>{{ $exam->questions_count }}</td><td>{{ $exam->attempts_count }}</td>
+                    <td class="whitespace-nowrap text-slate-600">{{ $exam->starts_at->format('d/m/Y, H:i') }}</td><td>{{ $exam->isGame() ? $exam->game_questions_count : $exam->questions_count }} @if($exam->isGame())<span class="text-xs text-slate-500">aktif</span>@endif</td><td>{{ $exam->attempts_count }}</td>
                     <td><span @class(['badge','badge-live'=>$exam->status()==='Berlangsung','badge-working'=>$exam->status()==='Terjadwal'])>{{ $exam->status() }}</span></td>
                     <td><div class="flex flex-wrap gap-2"><a class="btn-light" href="{{ route('exams.show',$exam) }}">Kelola</a><a class="btn-light" href="{{ route('exams.monitor',$exam) }}">Pantau</a></div></td>
                 </tr>

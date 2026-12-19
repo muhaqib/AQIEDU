@@ -13,6 +13,7 @@ class QuestionWriter
     {
         $data = validator($input, [
             'type' => ['required', Rule::in(array_keys(Question::TYPES))],
+            'difficulty' => ['sometimes', 'required', Rule::in(array_keys(Question::DIFFICULTIES))],
             'prompt' => 'required|string|max:8000', 'weight' => 'required|integer|min:1|max:1000',
             'position' => 'required|integer|min:1|max:10000',
             'options' => 'nullable|string|max:5100', 'key' => 'nullable|string|max:5000',
@@ -42,7 +43,7 @@ class QuestionWriter
         }
 
         return [
-            'attributes' => collect($data)->only(['type', 'prompt', 'weight', 'position', 'explanation', 'reference_material'])->all()
+            'attributes' => collect($data)->only(['type', 'prompt', 'weight', 'position', 'difficulty', 'explanation', 'reference_material'])->all()
                 + ['active' => (bool) ($input['active'] ?? false), 'answer_key' => $key],
             'options' => $options,
         ];

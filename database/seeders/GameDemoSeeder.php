@@ -33,15 +33,34 @@ class GameDemoSeeder extends Seeder
             // Snapshot peserta sebelumnya tetap tersimpan sesuai saat mereka mulai.
             $exam = Exam::lockForUpdate()->findOrFail($exam->id);
             $exam->update(['question_limit' => 20, 'shuffle_questions' => true]);
+            $original = require __DIR__.'/data/game_arabic.php';
+            $progressive = require __DIR__.'/data/game_arabic_progressive.php';
+
+            // Arsipkan soal demo lama di tingkat menengah/lanjut hanya jika masih cocok
+            // dengan data bawaan. Pertahankan ID agar rekap dan riwayat peserta tetap valid.
+            foreach (array_slice($original, 50) as [$prompt, $options, $correct]) {
+                $old = $exam->questions()->where('prompt', $prompt)->with('options')->first();
+                if ($old && $old->prompt === $prompt && $old->type === 'choice'
+                    && $old->weight == 20 && $old->answer_key === [$correct]
+                    && $old->options->pluck('label')->all() === $options) {
+                    $old->update(['active' => false]);
+                }
+            }
+
             $position = (int) $exam->questions()->max('position');
-            $bank = require __DIR__.'/data/game_arabic.php';
-            foreach ($bank as [$prompt, $options, $correct]) {
+            $bank = array_merge(array_slice($original, 0, 50), $progressive);
+            foreach ($bank as $index => [$prompt, $options, $correct]) {
+                $difficulty = match (true) {
+                    $index < 50 => 'basic',
+                    $index < 75 => 'intermediate',
+                    default => 'advanced',
+                };
                 if ($exam->questions()->where('prompt', $prompt)->exists()) {
                     continue;
                 }
                 $question = $exam->questions()->create([
                     'type' => 'choice', 'prompt' => $prompt, 'answer_key' => [$correct],
-                    'weight' => 20, 'position' => ++$position, 'active' => true,
+                    'weight' => 20, 'position' => ++$position, 'active' => true, 'difficulty' => $difficulty,
                 ]);
                 foreach ($options as $optionPosition => $label) {
                     $question->options()->create(['position' => $optionPosition, 'label' => $label]);

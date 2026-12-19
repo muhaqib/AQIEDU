@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Models\Question;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -21,14 +23,11 @@ class AttemptService
             }
 
             $questions = $exam->playableQuestions()->with('options');
-            if ($exam->isGame()) {
-                $questions->reorder()->inRandomOrder();
-            }
-            if ($exam->questionLimit()) {
-                $questions->limit($exam->questionLimit());
-            }
-            $snapshot = $questions->get()->map(fn ($q) => [
-                'id' => $q->id, 'type' => $q->type, 'prompt' => $q->prompt,
+            $selected = $exam->isGame()
+                ? $this->gameQuestions($exam)
+                : $questions->when($exam->questionLimit(), fn ($query) => $query->limit($exam->questionLimit()))->get();
+            $snapshot = $selected->map(fn ($q) => [
+                'id' => $q->id, 'type' => $q->type, 'prompt' => $q->prompt, 'difficulty' => $q->difficulty,
                 'options' => $q->options->pluck('label')->all(), 'weight' => $q->weight, 'key' => $q->answer_key,
                 'explanation' => $q->explanation, 'reference_material' => $q->reference_material,
             ])->all();
@@ -53,6 +52,32 @@ class AttemptService
 
             return $attempt;
         }, 3);
+    }
+
+    private function gameQuestions(Exam $exam): Collection
+    {
+        $limit = $exam->questionLimit();
+        $advanced = (int) ceil($limit / 4);
+        $intermediate = min($limit - $advanced, $advanced);
+        $quotas = ['basic' => $limit - $advanced - $intermediate, 'intermediate' => $intermediate, 'advanced' => $advanced];
+        $query = $exam->playableQuestions()->with('options')->reorder()->inRandomOrder();
+        $selected = collect();
+
+        foreach ($quotas as $difficulty => $quota) {
+            if ($quota > 0) {
+                $selected = $selected->concat((clone $query)->where('difficulty', $difficulty)->limit($quota)->get());
+            }
+        }
+
+        $remaining = $limit - $selected->count();
+        if ($remaining > 0) {
+            $selected = $selected->concat((clone $query)->whereNotIn('id', $selected->pluck('id'))->limit($remaining)->get());
+        }
+
+        // Pertahankan urutan acak di dalam setiap tingkat, kemudian tampilkan yang tersulit di akhir.
+        $levels = array_keys(Question::DIFFICULTIES);
+
+        return $selected->sortBy(fn (Question $question) => array_search($question->difficulty, $levels))->values();
     }
 
     public function prepare(Exam $exam, array $data): void

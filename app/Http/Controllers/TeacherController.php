@@ -31,7 +31,7 @@ class TeacherController extends Controller
     public function dashboard(Request $request)
     {
         $owned = Exam::where('user_id', $request->user()->id);
-        $exams = (clone $owned)->latest()->withCount(['questions', 'attempts'])->paginate(12);
+        $exams = (clone $owned)->latest()->withCount(['questions', 'attempts', 'questions as game_questions_count' => fn ($query) => $query->where('active', true)->where('type', '!=', 'essay')])->paginate(12);
         $total = (clone $owned)->count();
         $active = (clone $owned)->where('active', true)->where('starts_at', '<=', now())->where('ends_at', '>', now())->count();
         $participants = ExamAttempt::whereIn('exam_id', $owned->select('id'))->count();

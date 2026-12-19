@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\User;
+use App\Services\AttemptService;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\GameDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -116,6 +117,7 @@ class GameQuizTest extends TestCase
         $exam = Exam::where('token', 'demo-game-arab-78c4b915f8074be3a6e15a902c41')->firstOrFail();
         $this->assertEquals(20, $exam->question_limit);
         $this->assertCount(100, $exam->playableQuestions()->get());
+        $this->assertEquals(['basic' => 50, 'intermediate' => 25, 'advanced' => 25], $exam->playableQuestions()->get()->countBy('difficulty')->all());
         $questions = $exam->questions()->with('options')->get();
         $this->assertCount(100, $questions->pluck('prompt')->unique());
         foreach ($questions as $question) {
@@ -123,6 +125,33 @@ class GameQuizTest extends TestCase
             $this->assertTrue(isset($question->options[$question->answer_key[0]]));
             $this->assertEquals(20, $question->weight);
         }
+    }
+
+    public function test_progressive_game_requires_advanced_answers_for_istimewa(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $this->seed(GameDemoSeeder::class);
+        $exam = Exam::where('token', 'demo-game-arab-78c4b915f8074be3a6e15a902c41')->firstOrFail();
+        $this->post(route('student.entry', $exam->token), [
+            'name' => 'Peserta Progresif', 'class_name' => 'VII', 'origin' => 'Sekolah',
+        ])->assertRedirect(route('student.work', $exam->token));
+        $attempt = $exam->attempts()->firstOrFail();
+        $this->assertSame(
+            array_merge(array_fill(0, 10, 'basic'), array_fill(0, 5, 'intermediate'), array_fill(0, 5, 'advanced')),
+            array_column($attempt->snapshot, 'difficulty')
+        );
+
+        $service = app(AttemptService::class);
+        foreach (array_slice($attempt->snapshot, 0, 15) as $question) {
+            $service->save($attempt, $question['id'], $question['key'][0]);
+        }
+        $this->assertEquals(75, 100 * $attempt->fresh()->points / $attempt->max_points);
+        foreach (array_slice($attempt->snapshot, 15, 3) as $question) {
+            $service->save($attempt, $question['id'], $question['key'][0]);
+        }
+        $attempt = $service->close($attempt, true);
+        $this->assertEquals(90, $attempt->score);
+        $this->assertSame('Istimewa', $attempt->predicate()['label']);
     }
 
     public function test_predicate_matches_all_score_boundaries(): void

@@ -28,7 +28,7 @@
             <label class="label">Berakhir (WIB)<input type="datetime-local" class="field" name="ends_at" value="{{ old('ends_at',$exam->ends_at?->format('Y-m-d\TH:i')) }}" required></label>
             <label class="label">Durasi (menit)<input type="number" class="field" min="1" max="600" name="duration" value="{{ old('duration',$exam->duration ?? 30) }}" required></label>
             <label class="label">Jumlah soal<input type="number" class="field" min="1" max="500" name="question_limit" value="{{ old('question_limit',$exam->questionLimit()) }}" :placeholder="mode === 'game' ? '20 soal acak' : 'Semua soal aktif'">
-                <span x-show="mode === 'game'" class="mt-1 block text-xs font-normal text-slate-500">Default 20 soal yang diambil secara acak dari seluruh bank soal aktif.</span></label>
+                <span x-show="mode === 'game'" class="mt-1 block text-xs font-normal text-slate-500">Default 20 soal acak, dengan target 10 dasar, 5 menengah dan 5 lanjut.</span></label>
             <label class="label sm:col-span-2">Target peserta <span class="font-normal text-slate-500">(opsional)</span><input type="number" class="field" min="1" max="100000" name="expected_participants" value="{{ old('expected_participants',$exam->expected_participants) }}" placeholder="Untuk menghitung peserta yang belum mulai"></label>
             @if(!$exam->exists || now()->lt($exam->starts_at))
                 <label class="label sm:col-span-2" x-show="mode !== 'game'">Kata sandi ujian<input type="password" class="field" name="exam_password" minlength="4" maxlength="72" autocomplete="new-password" :required="mode !== 'game' && @js(!$exam->exists)" placeholder="{{ $exam->exists ? 'Kosongkan untuk mempertahankan' : 'Minimal 4 karakter' }}"></label>
@@ -43,7 +43,7 @@
                     <option value="{{ $code }}" @selected(old('explanation_release',$exam->explanation_release ?? 'immediate') === $code)>{{ $label }}</option>
                 @endforeach
             </select></label>
-            <p x-show="mode === 'game'" class="rounded-lg bg-brand-50 p-3 text-sm text-brand-700 sm:col-span-2">Peserta mengisi nama, kelas, dan asal. Kuis memakai soal yang dinilai otomatis, menampilkan nilai, dan mencetak hasil untuk setiap peserta. Soal esai tidak diikutkan. Setiap peserta mendapat pilihan soal dan urutan acak dari bank soal aktif.</p>
+            <p x-show="mode === 'game'" class="rounded-lg bg-brand-50 p-3 text-sm text-brand-700 sm:col-span-2">Peserta mengisi nama, kelas, dan asal. Kuis memakai soal yang dinilai otomatis, menampilkan nilai, dan mencetak hasil untuk setiap peserta. Soal esai tidak diikutkan. Soal diacak di dalam tiap tingkat kesulitan, dari dasar hingga lanjut.</p>
             <div class="space-y-2 rounded-xl bg-slate-50 p-4 sm:col-span-2">
                 @foreach(['active'=>'Aktifkan ujian','show_score'=>'Tampilkan nilai ke siswa','require_number'=>'Wajibkan nomor absen','shuffle_questions'=>'Acak urutan soal untuk setiap murid'] as $field=>$label)
                     <input type="hidden" name="{{ $field }}" value="0">
@@ -63,16 +63,16 @@
             <form method="POST" enctype="multipart/form-data" action="{{ route('questions.import',$exam) }}" class="space-y-3">
                 @csrf
                 <label class="label">File .xlsx<input class="field" type="file" name="spreadsheet" accept=".xlsx" required></label>
-                <p class="text-sm text-slate-600">Isi sheet Soal pada template. Maksimum 500 soal per unggahan.</p>
+                <p class="text-sm text-slate-600">Isi sheet Soal pada template. Maksimum 500 soal per unggahan. Opsional, tambahkan kolom I berjudul Kesulitan (Dasar, Menengah, Lanjut).</p>
                 <button class="btn">Impor soal</button>
             </form>
         </section>
         <section class="card p-5 sm:p-6" id="soal">
-            <h2 class="mb-4 text-lg font-bold">Soal ujian <span class="ml-1 text-sm font-medium text-slate-500">({{ $exam->questions->count() }})</span></h2>
+            <h2 class="mb-4 text-lg font-bold">Soal ujian <span class="ml-1 text-sm font-medium text-slate-500">@if($exam->isGame())({{ $exam->questions->where('active',true)->where('type','!=','essay')->count() }} aktif / {{ $exam->questions->count() }} total)@else({{ $exam->questions->count() }})@endif</span></h2>
             <div class="divide-y divide-slate-100 border-b border-slate-100">
-                @forelse($exam->questions as $q)
+                @forelse(($exam->isGame() ? $exam->questions->sortByDesc('active') : $exam->questions) as $q)
                     <div class="flex items-start justify-between gap-3 py-3">
-                        <div class="min-w-0"><p class="truncate text-sm font-semibold">{{ $q->position }}. {{ $q->prompt }}</p><p class="mt-1 text-xs text-slate-500">{{ \App\Models\Question::TYPES[$q->type] }} · {{ $q->weight }} poin @unless($q->active) · Nonaktif @endunless</p></div>
+                        <div class="min-w-0"><p class="truncate text-sm font-semibold">{{ $q->position }}. {{ $q->prompt }}</p><p class="mt-1 text-xs text-slate-500">{{ \App\Models\Question::TYPES[$q->type] }} · {{ $q->weight }} poin @if($exam->isGame()) · {{ \App\Models\Question::DIFFICULTIES[$q->difficulty] }} @endif @unless($q->active) · Nonaktif @endunless</p></div>
                         <a class="btn-light shrink-0" href="{{ route('exams.show',[$exam,'soal'=>$q->id]) }}#soal-form">Edit</a>
                     </div>
                 @empty
@@ -90,6 +90,13 @@
                     @csrf
                     @if($editing) @method('PUT') @endif
                     <label class="label">Jenis<select class="field" name="type" x-model="type">@foreach(\App\Models\Question::TYPES as $code=>$label)<option value="{{ $code }}" @selected($type===$code)>{{ $label }}</option>@endforeach</select></label>
+                    @if($exam->isGame())
+                        <label class="label">Tingkat kesulitan<select class="field" name="difficulty">
+                            @foreach(\App\Models\Question::DIFFICULTIES as $code=>$label)
+                                <option value="{{ $code }}" @selected(old('difficulty',$editing?->difficulty ?? 'basic') === $code)>{{ $label }}</option>
+                            @endforeach
+                        </select></label>
+                    @endif
                     <label class="label">Pertanyaan<textarea class="field" name="prompt" rows="3" required>{{ old('prompt',$editing?->prompt) }}</textarea></label>
                     <label class="label" x-show="type === 'choice' || type === 'multiple'">Pilihan jawaban <span class="font-normal text-slate-500">(satu pilihan per baris)</span><textarea class="field" name="options" rows="3">{{ old('options',$editing?->options->pluck('label')->implode("\n")) }}</textarea></label>
                     <label class="label" x-show="type !== 'essay'">Kunci jawaban<textarea class="field" name="key" rows="2">{{ old('key',$key) }}</textarea><span class="mt-1 block text-xs font-normal text-slate-500" x-text="({choice:'Nomor pilihan, mulai dari 1.', multiple:'Nomor pilihan dipisahkan koma, misalnya 1, 3.', boolean:'1 untuk Benar, 2 untuk Salah.', short:'Satu jawaban yang diterima per baris.'})[type]"></span></label>

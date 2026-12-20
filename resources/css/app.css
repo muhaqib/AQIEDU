@@ -48,6 +48,7 @@
         width: 100%;
         max-width: 210mm;
     }
+    .game-result .quiz-print-heading { top: 1mm; }
     .game-result .quiz-print-sheet {
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;

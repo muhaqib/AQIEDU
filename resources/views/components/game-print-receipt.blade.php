@@ -4,8 +4,12 @@
     $direction = $arabicText ? 'ltr' : 'rtl';
     $score = rtrim(rtrim(number_format((float) $attempt->score, 2, ',', ''), '0'), ',');
     $predicate = $attempt->predicate();
+    $lengths = array_map(fn ($value) => mb_strlen((string) $value), [
+        $exam->title, $attempt->name, $attempt->class_name, $attempt->origin,
+    ]);
+    $compact = max($lengths) > 65 || array_sum($lengths) > 180;
 @endphp
-<article class="quiz-print-sheet">
+<article @class(['quiz-print-sheet','quiz-print-compact'=>$compact])>
     <div class="quiz-print-header">
         <div class="quiz-print-logos"><img src="{{ $logo }}" alt="Empat logo penyelenggara"></div>
         <header class="quiz-print-heading">
@@ -45,4 +49,5 @@
         </tr>
     </table>
     <footer class="quiz-print-footer">AQIEDU &middot; Nomor hasil #{{ $attempt->id }}</footer>
+    <div class="quiz-print-cutline" aria-hidden="true"></div>
 </article>

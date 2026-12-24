@@ -37,7 +37,13 @@ class GameQuizTest extends TestCase
             $this->postJson($save, ['attempt' => $first->id, 'question' => $question->id, 'value' => $index === 4 ? 1 : 0])->assertOk();
         }
         $this->postJson($submit, ['attempt' => $first->id])->assertOk();
-        $this->get($work)->assertSee('Selamat!')->assertSee('80')->assertSee('Pondok A')->assertSee('MasyaAllah, hasil yang sangat baik!')->assertSee('Selesai &amp; cetak hasil', false);
+        $result = $this->get($work)->assertSee('Selamat!')->assertSee('80')->assertSee('Pondok A')->assertSee('MasyaAllah, hasil yang sangat baik!')->assertSee('Selesai &amp; cetak hasil', false);
+        preg_match('/<section data-screen-result[^>]*>(.*?)<\/section>/s', $result->getContent(), $screenResult);
+        $this->assertNotEmpty($screenResult[1] ?? null);
+        $screenText = html_entity_decode(strip_tags($screenResult[1]), ENT_QUOTES | ENT_HTML5);
+        foreach (['Pondok A', 'Soal dijawab', 'Nasihat untukmu', 'Nomor hasil'] as $hiddenOnScreen) {
+            $this->assertStringNotContainsString($hiddenOnScreen, $screenText);
+        }
         $this->assertEquals(80, $first->fresh()->score);
         $pdf = $this->get($pdfUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
@@ -54,7 +60,11 @@ class GameQuizTest extends TestCase
         $this->assertSame(0, $second->answers()->count());
 
         $this->travel(4)->minutes();
-        $this->get($work)->assertSee('Waktu kuis habis.')->assertSee('Selamat!')->assertSee('Pondok B')->assertSee('Setiap langkah pertama adalah awal keberhasilan.');
+        $expiredResult = $this->get($work)->assertSee('Waktu kuis habis.')->assertSee('Selamat!')->assertSee('Pondok B')->assertSee('Setiap langkah pertama adalah awal keberhasilan.');
+        preg_match('/<section data-screen-result[^>]*>(.*?)<\/section>/s', $expiredResult->getContent(), $expiredScreenResult);
+        $this->assertNotEmpty($expiredScreenResult[1] ?? null);
+        $expiredScreenText = html_entity_decode(strip_tags($expiredScreenResult[1]), ENT_QUOTES | ENT_HTML5);
+        $this->assertStringNotContainsString('Nomor hasil', $expiredScreenText);
         $this->assertEquals(0, $second->fresh()->score);
         $this->post($next, ['attempt' => $second->id])->assertRedirect($entry);
         $this->assertEquals(80, $first->fresh()->score);

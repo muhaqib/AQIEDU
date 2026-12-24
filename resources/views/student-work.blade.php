@@ -16,7 +16,7 @@
     ];
 @endphp
 <div @if($exam->isGame()) data-game-page @endif x-data="examSession(@js($config))" x-cloak @class(['mx-auto px-5 py-7 sm:py-10','max-w-3xl game-session'=>$exam->isGame(),'max-w-6xl'=>!$exam->isGame()])>
-    <div @class(['mb-6 flex flex-wrap items-center justify-between gap-3','sticky top-0 z-10 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4'=>$exam->isLearning()])>
+    <div @class(['mb-6 flex flex-wrap items-center justify-between gap-3','sticky top-0 z-20 rounded-b-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur sm:top-2 sm:rounded-xl sm:p-4'=>$exam->isLearning() || $exam->isGame()])>
         <div><p class="text-sm font-medium text-slate-500">{{ $exam->isGame() ? 'Game kuis Arab' : $exam->subject }}</p><h1 class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{{ $exam->title }}</h1></div>
         @if($exam->isLearning())
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

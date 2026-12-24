@@ -284,8 +284,73 @@ Alpine.data('examSession', config => ({
     },
 }));
 
-Alpine.data('gameReceipt', () => ({
+Alpine.data('gameReceipt', resultId => ({
     printing: false,
+    init() {
+        const key = 'aqiedu:celebrated-result:' + resultId;
+        try {
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, '1');
+        } catch {
+            // The result still works when browser storage is unavailable.
+        }
+        this.showConfetti();
+    },
+    showConfetti() {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        const canvas = document.createElement('canvas');
+        canvas.className = 'pointer-events-none fixed inset-0 z-[100] print:hidden';
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.width = '100vw';
+        canvas.style.height = '100vh';
+        document.body.append(canvas);
+
+        const context = canvas.getContext('2d');
+        if (!context) {
+            canvas.remove();
+            return;
+        }
+
+        const colors = ['#2855df', '#10b981', '#f59e0b', '#e85d75', '#8b5cf6'];
+        const pieces = Array.from({length: 110}, () => ({
+            x: Math.random() * innerWidth,
+            y: Math.random() * innerHeight * 0.35 - innerHeight * 0.12,
+            width: 5 + Math.random() * 6,
+            height: 7 + Math.random() * 9,
+            speedX: (Math.random() - 0.5) * 150,
+            speedY: 120 + Math.random() * 320,
+            rotation: Math.random() * Math.PI,
+            spin: (Math.random() - 0.5) * 8,
+            color: colors[Math.floor(Math.random() * colors.length)],
+        }));
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(innerWidth * pixelRatio);
+        canvas.height = Math.round(innerHeight * pixelRatio);
+        context.scale(pixelRatio, pixelRatio);
+
+        const startedAt = performance.now();
+        const duration = 1900;
+        const animate = now => {
+            const elapsed = now - startedAt;
+            const seconds = Math.min(elapsed / 1000, duration / 1000);
+            context.clearRect(0, 0, innerWidth, innerHeight);
+            for (const piece of pieces) {
+                const x = piece.x + piece.speedX * seconds;
+                const y = piece.y + piece.speedY * seconds + 190 * seconds ** 2;
+                context.save();
+                context.translate(x, y);
+                context.rotate(piece.rotation + piece.spin * seconds);
+                context.globalAlpha = Math.max(0, 1 - elapsed / duration);
+                context.fillStyle = piece.color;
+                context.fillRect(-piece.width / 2, -piece.height / 2, piece.width, piece.height);
+                context.restore();
+            }
+            if (elapsed < duration) requestAnimationFrame(animate);
+            else canvas.remove();
+        };
+        requestAnimationFrame(animate);
+    },
     printAndNext() {
         if (this.printing) return;
         this.printing = true;
